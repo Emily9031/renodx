@@ -53,7 +53,7 @@ jobs:
           Write-Host "Building RDR2 targets: $($targets -join ', ')"
           cmake --build --preset ninja-x64-release --target $targets --verbose
 
-- name: Build Linear EXR Capture addon (x64)
+      - name: Build Linear EXR Capture addon (x64)
         shell: pwsh
         run: |
           $imguiDir = (Get-ChildItem -Recurse -Filter "imgui.h" | Select-Object -First 1).DirectoryName
