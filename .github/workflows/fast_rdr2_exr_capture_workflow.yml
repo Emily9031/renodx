@@ -53,13 +53,16 @@ jobs:
           Write-Host "Building RDR2 targets: $($targets -join ', ')"
           cmake --build --preset ninja-x64-release --target $targets --verbose
 
-      - name: Build Linear EXR Capture addon (x64)
-        shell: cmd
+- name: Build Linear EXR Capture addon (x64)
+        shell: pwsh
         run: |
-          cl /std:c++20 /O2 /LD /EHsc ^
-            /I"." /I"deps/imgui" /I"deps/reshade/include" /I"include" ^
-            reshade_linear_exr_capture_add_on.cpp ^
-            /Fe:exr_capture.addon64 user32.lib
+          $imguiDir = (Get-ChildItem -Recurse -Filter "imgui.h" | Select-Object -First 1).DirectoryName
+          $reshadeDir = (Get-ChildItem -Recurse -Filter "reshade.hpp" | Select-Object -First 1).DirectoryName
+          if (-not $imguiDir) { throw "Could not find imgui.h in workspace." }
+          if (-not $reshadeDir) { throw "Could not find reshade.hpp in workspace." }
+          Write-Host "Found imgui.h in: $imguiDir"
+          Write-Host "Found reshade.hpp in: $reshadeDir"
+          cl /std:c++20 /O2 /LD /EHsc reshade_linear_exr_capture_add_on.cpp /I"$reshadeDir" /I"$imguiDir" /Fe:exr_capture.addon64 /link /SUBSYSTEM:WINDOWS user32.lib
 
       - name: Upload built addons
         uses: actions/upload-artifact@v4
