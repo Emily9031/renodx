@@ -1,7 +1,7 @@
 #include "../common.glsl"
 
 vec3 ClampMaxChannel(vec3 color) {
-  if (RENODX_TONE_MAP_TYPE != 0.f && RENODX_TONE_MAP_TYPE != 1.f && CLAMP_PEAK != 0.f) {
+  if (RENODX_TONE_MAP_TYPE != 0.f && RENODX_TONE_MAP_TYPE != 1.f && RENODX_TONE_MAP_TYPE != 4.f && CLAMP_PEAK != 0.f) {
     float peak = RENODX_PEAK_WHITE_NITS;
     float max_channel = max(max(max(color.r, color.g), color.b), peak);
     color *= peak / max_channel;  // Clamp overshoot
