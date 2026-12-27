@@ -374,6 +374,9 @@ vec3 ApplyToneMap(vec3 _676, bool _679, float _638, float _m6, uint _m4, float _
 
       tonemapped *= DivideSafe(uncompressed_yf, compressed_yf, 1.0);
     }
+  } else if (RENODX_TONE_MAP_TYPE == 4.f) {  // Flat (Linear / Bypass)
+    // Pass through exposed linear scene color with no tonemapping or clamping
+    tonemapped = max(vec3(0.0), _676 * _638);
   } else {
     vec3 _685 = max(vec3(0.0), _676 * _638);
     vec3 _688 = _685 * _488.x;
@@ -384,6 +387,9 @@ vec3 ApplyToneMap(vec3 _676, bool _679, float _638, float _m6, uint _m4, float _
 }
 
 vec3 EncodeLUTInput(vec3 x, float _m11, float _m12, float _m13, float _m14, bool skip_encoding) {
+  if (RENODX_TONE_MAP_TYPE == 4.f) {  // Flat (Linear): keep linear for LUT bypass
+    return x;
+  }
   if (CUSTOM_LUT_ENCODING != 0.f) {  // sRGB-like encoding (defaults to 2.2, controlled by the SDR gamma slider)
     return EncodeRDR2Gamma(x);
   } else {  // vanilla (2.2 sRGB-like in SDR, none in HDR)
@@ -399,10 +405,16 @@ vec3 EncodeLUTInput(vec3 x, float _m11, float _m12, float _m13, float _m14, bool
 }
 
 vec3 EncodeLUTInput(vec3 x) {
+  if (RENODX_TONE_MAP_TYPE == 4.f) {
+    return x;
+  }
   return (CUSTOM_LUT_ENCODING != 0.f) ? EncodeRDR2Gamma(x) : x;
 }
 
 vec3 DecodeLUTInput(vec3 lut_output, vec3 lut_input, float compression_scale) {
+  if (RENODX_TONE_MAP_TYPE == 4.f) {  // Flat (Linear): completely bypass LUT
+    return lut_input;
+  }
   if (CUSTOM_LUT_ENCODING != 0.f) {  // Custom encoded domain
     lut_output = DecodeSRGB(lut_output) / compression_scale;
     if (CUSTOM_LUT_STRENGTH != 1.f) {
@@ -450,6 +462,10 @@ float CompressLUTInput(vec3 color, bool use_encoding, uint _m5, float _m7, float
 }
 
 vec3 CompressLUTInput(vec3 color, bool use_encoding, uint _m5, float _m7, float _m8, float _m9, out float compression_scale) {
+  if (RENODX_TONE_MAP_TYPE == 4.f) {
+    compression_scale = 1.f;
+    return color;
+  }
   bool use_custom_encoding = CUSTOM_LUT_ENCODING != 0.f;
   vec3 compression_input = use_custom_encoding ? DecodeSRGB(color) : color;
 
@@ -460,6 +476,10 @@ vec3 CompressLUTInput(vec3 color, bool use_encoding, uint _m5, float _m7, float 
 }
 
 vec3 CompressLUTInputAlt(vec3 color, uint _m3, float _m7, float _m8, float _m9, out float compression_scale) {
+  if (RENODX_TONE_MAP_TYPE == 4.f) {
+    compression_scale = 1.f;
+    return color;
+  }
   bool use_custom_encoding = CUSTOM_LUT_ENCODING != 0.f;
   vec3 compression_input = use_custom_encoding ? DecodeSRGB(color) : color;
 
@@ -483,7 +503,7 @@ vec3 ApplyGradingAndDisplayMap(vec3 ungraded_bt709, vec2 texcoord) {
 
     vec3 ungraded_bt2020 = BT2020FromBT709(ungraded_bt709);
     vec3 graded_bt2020;
-    if (RENODX_TONE_MAP_TYPE != 0.f && RENODX_TONE_MAP_TYPE != 3.f) {
+    if (RENODX_TONE_MAP_TYPE != 0.f && RENODX_TONE_MAP_TYPE != 3.f && RENODX_TONE_MAP_TYPE != 4.f) {
       const UserGradingConfig cg_config = {
         1.f,                                                  // float exposure;
         RENODX_TONE_MAP_HIGHLIGHTS,                           // float highlights;
@@ -514,7 +534,7 @@ vec3 ApplyGradingAndDisplayMap(vec3 ungraded_bt709, vec2 texcoord) {
       graded_bt2020 = ungraded_bt2020;
     }
 
-    if (CUSTOM_GRAIN_STRENGTH > 0.f) {
+    if (CUSTOM_GRAIN_STRENGTH > 0.f && RENODX_TONE_MAP_TYPE != 4.f) {
       graded_bt2020 = ApplyFilmGrainBT2020(graded_bt2020, texcoord, CUSTOM_RANDOM, CUSTOM_GRAIN_STRENGTH * 0.03f);
     }
 
