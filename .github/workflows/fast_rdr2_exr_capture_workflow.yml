@@ -1,0 +1,75 @@
+name: Ninja x64 (RDR2 + EXR Capture)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_CACHE_SIZE: "5G"
+      SCCACHE_C_CUSTOM_CACHE_BUSTER: "${{ github.workflow }}"
+
+    steps:
+      - uses: actions/checkout@v4.1.7
+        with:
+          submodules: recursive
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@v0.0.9
+
+      - name: Install ninja-build tool
+        uses: seanmiddleditch/gha-setup-ninja@v5
+
+      - name: Set up shader tools
+        shell: pwsh
+        run: .\scripts\setup-dev-env.ps1 -Update -Tools dxc,slang,glslang,spirv-tools
+
+      - name: Configure build for amd64
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64
+
+      - name: Configure CMake (x64)
+        run: cmake --preset ninja-x64 -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+
+      - name: Build RDR2 target only (x64)
+        shell: pwsh
+        run: |
+          $targets = cmake --build --preset ninja-x64-release --target help |
+            Select-String -Pattern '^renodx-rdr2[^:\s]*' |
+            ForEach-Object { $_.Matches[0].Value } |
+            Select-Object -Unique
+          if (-not $targets) {
+            Write-Error "Could not find any renodx-rdr2* CMake target!"
+            exit 1
+          }
+          Write-Host "Building RDR2 targets: $($targets -join ', ')"
+          cmake --build --preset ninja-x64-release --target $targets --verbose
+
+      - name: Build Linear EXR Capture addon (x64)
+        shell: cmd
+        run: |
+          cl /std:c++20 /O2 /LD /EHsc ^
+            /I"." /I"deps/imgui" /I"deps/reshade/include" /I"include" ^
+            reshade_linear_exr_capture_add_on.cpp ^
+            /Fe:exr_capture.addon64 user32.lib
+
+      - name: Upload built addons
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdr2-and-exr-addons
+          path: |
+            build/**/renodx-rdr2*.addon64
+            exr_capture.addon64
+          if-no-files-found: error
+
+      - name: Show sccache stats
+        if: always()
+        run: sccache --show-stats
