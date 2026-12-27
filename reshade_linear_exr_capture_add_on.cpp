@@ -5,17 +5,18 @@
  * an uncompressed 32-bit float linear OpenEXR file ready for Darktable + Spektrafilm.
  *
  * Works with ReShade 6.x (Vulkan, DX11, DX12) with zero external dependencies.
- * Compile as a 64-bit DLL and rename the output to `exr_capture.addon64`.
- *
- * Example MSVC build command (from "x64 Native Tools Command Prompt for VS"):
- *   cl /std:c++17 /O2 /LD /EHsc /I"path\to\reshade\include" /I"path\to\imgui" ^
- *      exr_capture_addon.cpp /Fe:exr_capture.addon64 user32.lib
  */
 
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#define IMGUI_DISABLE_INCLUDE_IMCONFIG_H
 #define ImTextureID ImU64
 
-#include <reshade.hpp>
+// IMPORTANT: imgui.h MUST be included before reshade.hpp so ReShade binds its ImGui function table
 #include <imgui.h>
+#include <reshade.hpp>
+
+#include <Windows.h>
 
 #include <algorithm>
 #include <atomic>
@@ -24,13 +25,13 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
 #include <string>
 #include <vector>
-#include <Windows.h>
 
 extern "C" __declspec(dllexport) const char* NAME = "Linear EXR Capture";
 extern "C" __declspec(dllexport) const char* DESCRIPTION =
